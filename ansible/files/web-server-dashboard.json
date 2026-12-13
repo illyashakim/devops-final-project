@@ -1,30 +1,113 @@
 {
   "uid": "devops-web-server-monitoring",
-  "title": "Web Server Monitoring (Node Exporter)",
-  "tags": ["devops-final-project", "node-exporter", "prometheus"],
+  "title": "Deployment Performance & Infrastructure Monitoring",
+  "description": "End-to-end Golden Signals, HTTP latency, AWS EC2 compute saturation, network, disk I/O, and Prometheus observability for web.illyashakim.my",
+  "tags": ["devops-final-project", "sre", "golden-signals", "node-exporter", "blackbox", "prometheus"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "editable": true,
+  "graphTooltip": 1,
   "time": {
     "from": "now-1h",
     "to": "now"
   },
   "panels": [
     {
+      "id": 100,
+      "type": "row",
+      "title": "1. Deployment Health & Golden Signals",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
       "id": 1,
       "type": "stat",
-      "title": "Web Server Status (UP)",
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "title": "Public Web App (HTTPS)",
+      "description": "End-to-end Cloudflare HTTPS availability for https://web.illyashakim.my/",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "probe_success{instance=\"https://web.illyashakim.my/\"}",
+          "legendFormat": "HTTPS",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP (200)", "color": "green" } } }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Origin Container (10.0.0.5:80)",
+      "description": "Direct VPC HTTP probe to web-server Nginx Docker container",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "probe_success{instance=\"http://10.0.0.5/\"}",
+          "legendFormat": "Origin",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP (200)", "color": "green" } } }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Node Exporter (10.0.0.5:9100)",
+      "description": "Prometheus scrape status for web-server OS metrics",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
           "expr": "up{job=\"node_exporter\"}",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "node_exporter",
           "refId": "A"
         }
       ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
       "fieldConfig": {
         "defaults": {
           "mappings": [
@@ -41,15 +124,182 @@
       }
     },
     {
-      "id": 2,
+      "id": 4,
+      "type": "stat",
+      "title": "HTTPS Response Time",
+      "description": "End-to-end request duration to https://web.illyashakim.my/",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "probe_duration_seconds{instance=\"https://web.illyashakim.my/\"} * 1000",
+          "legendFormat": "HTTPS ms",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 300 },
+              { "color": "red", "value": 800 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "SSL Cert Days Left",
+      "description": "Days remaining before Cloudflare edge TLS certificate expires",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "(probe_ssl_earliest_cert_expiry{instance=\"https://web.illyashakim.my/\"} - time()) / 86400",
+          "legendFormat": "Days",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 14 },
+              { "color": "green", "value": 30 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Web Server Uptime",
+      "description": "Continuous uptime since last EC2 boot",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "time() - node_boot_time_seconds{job=\"node_exporter\"}",
+          "legendFormat": "Uptime",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 300 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "2. Application & HTTP Endpoint Performance",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP Response Time — Cloudflare Edge vs VPC Origin",
+      "description": "Compares public HTTPS latency against direct VPC container latency to isolate network vs app overhead",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "probe_duration_seconds{job=\"blackbox_http\"} * 1000",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": { "lineWidth": 2, "fillOpacity": 15, "drawStyle": "line" }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "HTTPS Request Phase Breakdown (web.illyashakim.my)",
+      "description": "Stacked duration per HTTP phase: DNS resolve, TCP connect, TLS handshake, server processing, and transfer",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "probe_http_duration_seconds{instance=\"https://web.illyashakim.my/\"} * 1000",
+          "legendFormat": "{{phase}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 35,
+            "drawStyle": "line",
+            "stacking": { "mode": "normal", "group": "A" }
+          }
+        }
+      }
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "3. Compute & Saturation (CPU, Load & Memory)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "collapsed": false
+    },
+    {
+      "id": 9,
       "type": "gauge",
       "title": "CPU Busy %",
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
           "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "CPU Busy",
           "refId": "A"
         }
       ],
@@ -58,6 +308,7 @@
           "unit": "percent",
           "min": 0,
           "max": 100,
+          "decimals": 1,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -70,15 +321,15 @@
       }
     },
     {
-      "id": 3,
+      "id": 10,
       "type": "gauge",
-      "title": "Memory Usage %",
-      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "title": "Memory Used %",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
           "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
-          "legendFormat": "{{instance}}",
+          "legendFormat": "Memory Used",
           "refId": "A"
         }
       ],
@@ -87,6 +338,7 @@
           "unit": "percent",
           "min": 0,
           "max": 100,
+          "decimals": 1,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -99,103 +351,296 @@
       }
     },
     {
-      "id": 4,
+      "id": 11,
+      "type": "gauge",
+      "title": "Root Disk Used % (/)",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        {
+          "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"rootfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"rootfs\"})) * 100",
+          "legendFormat": "Disk Used",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 75 },
+              { "color": "red", "value": 90 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 12,
       "type": "stat",
-      "title": "Disk Free on /",
-      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "title": "Root Disk Free (/)",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
-          "expr": "node_filesystem_avail_bytes{mountpoint=\"/\"}",
-          "legendFormat": "{{instance}}",
+          "expr": "node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"rootfs\"}",
+          "legendFormat": "Available",
           "refId": "A"
         }
       ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes"
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 1073741824 },
+              { "color": "green", "value": 2147483648 }
+            ]
+          }
         }
       }
     },
     {
-      "id": 5,
+      "id": 13,
       "type": "timeseries",
-      "title": "CPU Busy % Over Time",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "title": "CPU Utilization Breakdown (User / System / IOWait / Steal)",
+      "description": "Watch 'steal' on AWS t3.micro burstable instances to spot CPU credit throttling",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 20 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
-          "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
-          "legendFormat": "{{instance}}",
+          "expr": "avg by(mode) (rate(node_cpu_seconds_total{mode=~\"user|system|iowait|steal\"}[5m])) * 100",
+          "legendFormat": "{{mode}}",
           "refId": "A"
         }
       ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
           "min": 0,
-          "max": 100
+          "max": 100,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 35,
+            "stacking": { "mode": "normal", "group": "A" }
+          }
         }
       }
     },
     {
-      "id": 6,
+      "id": 14,
       "type": "timeseries",
-      "title": "Memory Used % Over Time",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "title": "System Load Average vs vCPU Capacity",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 20 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
-        {
-          "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
-          "legendFormat": "{{instance}}",
-          "refId": "A"
-        }
+        { "expr": "node_load1", "legendFormat": "1m load", "refId": "A" },
+        { "expr": "node_load5", "legendFormat": "5m load", "refId": "B" },
+        { "expr": "node_load15", "legendFormat": "15m load", "refId": "C" },
+        { "expr": "count(node_cpu_seconds_total{mode=\"idle\"})", "legendFormat": "vCPU cores", "refId": "D" }
       ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "vCPU cores" },
+            "properties": [
+              { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [6, 6] } },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Memory Utilization Breakdown",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        { "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "legendFormat": "Used (non-reclaimable)", "refId": "A" },
+        { "expr": "node_memory_Cached_bytes", "legendFormat": "Page Cache", "refId": "B" },
+        { "expr": "node_memory_Buffers_bytes", "legendFormat": "Buffers", "refId": "C" },
+        { "expr": "node_memory_MemAvailable_bytes", "legendFormat": "Available", "refId": "D" }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
         }
       }
     },
     {
-      "id": 7,
+      "id": 103,
+      "type": "row",
+      "title": "4. Network & Web Traffic Performance",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 28 },
+      "collapsed": false
+    },
+    {
+      "id": 16,
       "type": "timeseries",
-      "title": "Network Receive (bytes/s)",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "title": "Network Throughput (RX / TX)",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 29 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
-          "expr": "rate(node_network_receive_bytes_total[5m])",
-          "legendFormat": "{{instance}} - {{device}}",
+          "expr": "rate(node_network_receive_bytes_total{device!~\"lo|veth.*|br-.*|docker0\"}[5m])",
+          "legendFormat": "RX {{device}}",
           "refId": "A"
+        },
+        {
+          "expr": "rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|br-.*|docker0\"}[5m])",
+          "legendFormat": "TX {{device}}",
+          "refId": "B"
         }
       ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps"
+          "unit": "Bps",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
         }
       }
     },
     {
-      "id": 8,
+      "id": 17,
       "type": "timeseries",
-      "title": "Disk Usage % on /",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "title": "Active TCP Connections & Socket States",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 29 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        { "expr": "node_netstat_Tcp_CurrEstab", "legendFormat": "TCP Established", "refId": "A" },
+        { "expr": "node_sockstat_TCP_tw", "legendFormat": "TCP TimeWait", "refId": "B" },
+        { "expr": "node_sockstat_sockets_used", "legendFormat": "Total Sockets Used", "refId": "C" }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Network Errors & Packet Drops",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 29 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        { "expr": "sum(rate(node_network_receive_errs_total{device!=\"lo\"}[5m]))", "legendFormat": "RX Errors/s", "refId": "A" },
+        { "expr": "sum(rate(node_network_transmit_errs_total{device!=\"lo\"}[5m]))", "legendFormat": "TX Errors/s", "refId": "B" },
+        { "expr": "sum(rate(node_network_receive_drop_total{device!=\"lo\"}[5m]))", "legendFormat": "RX Drops/s", "refId": "C" },
+        { "expr": "sum(rate(node_network_transmit_drop_total{device!=\"lo\"}[5m]))", "legendFormat": "TX Drops/s", "refId": "D" }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        }
+      }
+    },
+    {
+      "id": 104,
+      "type": "row",
+      "title": "5. Storage I/O & Monitoring Stack Health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 37 },
+      "collapsed": false
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Disk Throughput (Read / Write)",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 38 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        { "expr": "rate(node_disk_read_bytes_total{device!~\"loop.*\"}[5m])", "legendFormat": "Read {{device}}", "refId": "A" },
+        { "expr": "rate(node_disk_written_bytes_total{device!~\"loop.*\"}[5m])", "legendFormat": "Write {{device}}", "refId": "B" }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Disk IOPS (Reads / Writes)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 38 },
+      "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
+      "targets": [
+        { "expr": "rate(node_disk_reads_completed_total{device!~\"loop.*\"}[5m])", "legendFormat": "Reads/s {{device}}", "refId": "A" },
+        { "expr": "rate(node_disk_writes_completed_total{device!~\"loop.*\"}[5m])", "legendFormat": "Writes/s {{device}}", "refId": "B" }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Prometheus Scrape Duration (ms)",
+      "description": "Time taken by Prometheus to scrape each target",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 38 },
       "datasource": { "type": "prometheus", "uid": "bg6gr2c5quk8we" },
       "targets": [
         {
-          "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100",
-          "legendFormat": "{{instance}}",
+          "expr": "scrape_duration_seconds * 1000",
+          "legendFormat": "{{job}} — {{instance}}",
           "refId": "A"
         }
       ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100
+          "unit": "ms",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
         }
       }
     }
