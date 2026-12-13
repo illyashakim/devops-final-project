@@ -1,0 +1,16 @@
+---
+aws_region: ap-southeast-1
+aws_account_id: "262325793885"
+ecr_registry: "{{ aws_account_id }}.dkr.ecr.{{ aws_region }}.amazonaws.com"
+ecr_repo_name: devops-bootcamp/final-project-illyashakim
+ecr_image_tag: latest
+ecr_image: "{{ ecr_registry }}/{{ ecr_repo_name }}:{{ ecr_image_tag }}"
+
+web_app_container_name: ship-web-app
+monitoring_dir: /home/ubuntu/monitoring
+grafana_datasource_uid: bg6gr2c5quk8we
+
+docker_users:
+  - ubuntu
+docker_install_compose_plugin: true
+docker_install_compose: false

@@ -1,0 +1,184 @@
+---
+- name: Phase 2.1 — Install Docker Engine & Python Docker SDK on all targets
+  hosts: targets
+  become: true
+  tags:
+    - docker
+
+  pre_tasks:
+    - name: Update apt cache (valid for 1 hour)
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - role: geerlingguy.docker
+
+  post_tasks:
+    - name: Install Python Docker SDK and unzip for Ansible Docker modules
+      ansible.builtin.apt:
+        name:
+          - python3-docker
+          - python3-requests
+          - unzip
+          - curl
+        state: present
+      register: apt_sdk_result
+      retries: 3
+      delay: 5
+      until: apt_sdk_result is succeeded
+
+- name: Phase 2.2 — Configure Web Server (Node Exporter + ECR Web App Container)
+  hosts: web
+  become: true
+  tags:
+    - web
+    - node_exporter
+
+  roles:
+    - role: prometheus.prometheus.node_exporter
+      vars:
+        node_exporter_web_listen_address: "0.0.0.0:9100"
+
+  tasks:
+    - name: Check if AWS CLI v2 is installed
+      ansible.builtin.stat:
+        path: /usr/local/bin/aws
+      register: aws_cli_stat
+
+    - name: Download AWS CLI v2 bundle
+      ansible.builtin.get_url:
+        url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+        dest: /tmp/awscliv2.zip
+        mode: "0644"
+      when: not aws_cli_stat.stat.exists
+
+    - name: Extract AWS CLI v2 installer
+      ansible.builtin.unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+      when: not aws_cli_stat.stat.exists
+
+    - name: Install AWS CLI v2
+      ansible.builtin.command: /tmp/aws/install
+      args:
+        creates: /usr/local/bin/aws
+      when: not aws_cli_stat.stat.exists
+
+    - name: Clean up AWS CLI v2 installer artifacts
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+      when: not aws_cli_stat.stat.exists
+
+    - name: Authenticate Docker to private AWS ECR using EC2 IAM role
+      ansible.builtin.shell: |
+        set -o pipefail
+        /usr/local/bin/aws ecr get-login-password --region {{ aws_region }} \
+          | docker login --username AWS --password-stdin {{ ecr_registry }}
+      args:
+        executable: /bin/bash
+      changed_when: false
+      no_log: true
+
+    - name: Deploy web application container from AWS ECR on port 80
+      community.docker.docker_container:
+        name: "{{ web_app_container_name }}"
+        image: "{{ ecr_image }}"
+        state: started
+        restart_policy: unless-stopped
+        pull: always
+        published_ports:
+          - "80:80"
+
+- name: Phase 2.3 — Deploy Monitoring Stack (Prometheus + Grafana) via Docker Compose
+  hosts: monitoring
+  become: true
+  tags:
+    - monitoring
+
+  tasks:
+    - name: Create monitoring and Grafana provisioning directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+      loop:
+        - "{{ monitoring_dir }}"
+        - "{{ monitoring_dir }}/provisioning"
+        - "{{ monitoring_dir }}/provisioning/datasources"
+        - "{{ monitoring_dir }}/provisioning/dashboards"
+
+    - name: Render Prometheus configuration from Jinja2 template
+      ansible.builtin.template:
+        src: templates/prometheus.yml.j2
+        dest: "{{ monitoring_dir }}/prometheus.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Reload Prometheus
+
+    - name: Render Docker Compose file for Prometheus and Grafana
+      ansible.builtin.template:
+        src: templates/compose.yaml.j2
+        dest: "{{ monitoring_dir }}/compose.yaml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Provision Grafana Prometheus datasource
+      ansible.builtin.template:
+        src: templates/grafana-datasource.yml.j2
+        dest: "{{ monitoring_dir }}/provisioning/datasources/prometheus.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Restart Grafana
+
+    - name: Provision Grafana dashboard provider config
+      ansible.builtin.copy:
+        src: files/grafana-dashboard-provider.yml
+        dest: "{{ monitoring_dir }}/provisioning/dashboards/provider.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Restart Grafana
+
+    - name: Provision Web Server Node Exporter Grafana dashboard
+      ansible.builtin.copy:
+        src: files/web-server-dashboard.json
+        dest: "{{ monitoring_dir }}/provisioning/dashboards/web-server-dashboard.json"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Restart Grafana
+
+    - name: Launch Prometheus and Grafana stack with Docker Compose v2
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        state: present
+        pull: missing
+
+  handlers:
+    - name: Reload Prometheus
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/reload
+        method: POST
+        status_code: 200
+      retries: 5
+      delay: 3
+      register: prom_reload
+      until: prom_reload.status == 200
+
+    - name: Restart Grafana
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        services:
+          - grafana
+        state: restarted
