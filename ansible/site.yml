@@ -124,13 +124,37 @@
         mode: "0644"
       notify: Reload Prometheus
 
-    - name: Render Docker Compose file for Prometheus and Grafana
+    - name: Render Docker Compose file for Prometheus, Grafana, and Cloudflare Tunnel
       ansible.builtin.template:
         src: templates/compose.yaml.j2
         dest: "{{ monitoring_dir }}/compose.yaml"
         owner: ubuntu
         group: ubuntu
         mode: "0644"
+
+    - name: Fetch Cloudflare Tunnel token securely from AWS SSM Parameter Store
+      ansible.builtin.command: >-
+        /usr/local/bin/aws ssm get-parameter
+        --region {{ aws_region }}
+        --name {{ cloudflare_tunnel_ssm_param }}
+        --with-decryption
+        --query Parameter.Value
+        --output text
+      delegate_to: localhost
+      become: false
+      register: cf_tunnel_token
+      changed_when: false
+      no_log: true
+
+    - name: Write restricted .env file with Cloudflare Tunnel token on monitoring-server
+      ansible.builtin.copy:
+        content: "CLOUDFLARE_TUNNEL_TOKEN={{ cf_tunnel_token.stdout }}\n"
+        dest: "{{ monitoring_dir }}/.env"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      no_log: true
+      notify: Restart Cloudflared
 
     - name: Provision Grafana Prometheus datasource
       ansible.builtin.template:
@@ -181,4 +205,11 @@
         project_src: "{{ monitoring_dir }}"
         services:
           - grafana
+        state: restarted
+
+    - name: Restart Cloudflared
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        services:
+          - cloudflared
         state: restarted

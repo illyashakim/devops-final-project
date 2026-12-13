@@ -182,6 +182,12 @@ resource "aws_iam_role_policy" "controller_ssm_targets" {
           "ec2:DescribeInstances"
         ]
         Resource = "*"
+      },
+      {
+        Sid      = "AllowReadCloudflareTunnelTokenParam"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.cloudflare_tunnel_token_ssm_param}"
       }
     ]
   })

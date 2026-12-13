@@ -51,3 +51,9 @@ variable "project_repo_url" {
   type        = string
   default     = "https://github.com/illyashakim/devops-final-project.git"
 }
+
+variable "cloudflare_tunnel_token_ssm_param" {
+  description = "Nama parameter SSM SecureString bagi token Cloudflare Tunnel"
+  type        = string
+  default     = "/devops-final-project/cloudflare-tunnel-token"
+}

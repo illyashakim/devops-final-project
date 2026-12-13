@@ -16,6 +16,8 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: grafana
+    environment:
+      GF_SERVER_ROOT_URL: "{{ grafana_root_url }}"
     ports:
       - "3000:3000"
     volumes:
@@ -23,6 +25,16 @@ services:
       - ./provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - grafana
     restart: unless-stopped
 
 volumes:
