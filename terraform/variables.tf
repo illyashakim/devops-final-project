@@ -16,14 +16,38 @@ variable "vpc_cidr" {
   default     = "10.0.0.0/24"
 }
 
-variable "iam_role_name" {
-  description = "Nama IAM Role dan Instance Profile untuk EC2"
+variable "web_private_ip" {
+  description = "Private IP untuk web-server"
   type        = string
-  default     = "devops-ec2-ssm-role"
+  default     = "10.0.0.5"
+}
+
+variable "controller_private_ip" {
+  description = "Private IP untuk ansible-controller"
+  type        = string
+  default     = "10.0.0.135"
+}
+
+variable "monitoring_private_ip" {
+  description = "Private IP untuk monitoring-server"
+  type        = string
+  default     = "10.0.0.136"
 }
 
 variable "ecr_repo_arn" {
   description = "ARN repositori ECR untuk imej aplikasi web"
   type        = string
   default     = "arn:aws:ecr:ap-southeast-1:262325793885:repository/devops-bootcamp/final-project-illyashakim"
+}
+
+variable "ansible_ssm_bucket_name" {
+  description = "Nama S3 bucket sementara untuk pemindahan fail Ansible melalui AWS SSM"
+  type        = string
+  default     = "devops-bootcamp-ansible-ssm-illyashakim"
+}
+
+variable "project_repo_url" {
+  description = "URL repositori GitHub projek untuk diselaraskan pada ansible-controller"
+  type        = string
+  default     = "https://github.com/illyashakim/devops-final-project.git"
 }
