@@ -122,7 +122,16 @@
         owner: ubuntu
         group: ubuntu
         mode: "0644"
-      notify: Reload Prometheus
+      notify: Restart Prometheus
+
+    - name: Render Blackbox Exporter HTTP probe configuration
+      ansible.builtin.template:
+        src: templates/blackbox.yml.j2
+        dest: "{{ monitoring_dir }}/blackbox.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Restart Blackbox Exporter
 
     - name: Render Docker Compose file for Prometheus, Grafana, and Cloudflare Tunnel
       ansible.builtin.template:
@@ -190,15 +199,13 @@
         pull: missing
 
   handlers:
-    - name: Reload Prometheus
-      ansible.builtin.uri:
-        url: http://127.0.0.1:9090/-/reload
-        method: POST
-        status_code: 200
-      retries: 5
-      delay: 3
-      register: prom_reload
-      until: prom_reload.status == 200
+    - name: Restart Prometheus
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        services:
+          - prometheus
+        state: present
+        recreate: always
 
     - name: Restart Grafana
       community.docker.docker_compose_v2:
@@ -212,4 +219,11 @@
         project_src: "{{ monitoring_dir }}"
         services:
           - cloudflared
+        state: restarted
+
+    - name: Restart Blackbox Exporter
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        services:
+          - blackbox-exporter
         state: restarted
