@@ -7,3 +7,5 @@
 inventory.ini
 *.retry
 .env
+tfplan
+*.tfplan

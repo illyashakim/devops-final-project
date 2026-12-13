@@ -1,7 +1,9 @@
-# inventory.tf
 resource "local_file" "ansible_inventory" {
   filename = "${path.module}/../ansible/inventory.ini"
   content  = <<-EOT
+    [controller]
+    ansible-controller ansible_host=${module.ansible_controller.private_ip}
+
     [web]
     web-server ansible_host=${module.web_server.private_ip} public_ip=${aws_eip.web_eip.public_ip}
 

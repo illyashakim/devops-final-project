@@ -25,11 +25,12 @@ module "web_server" {
   private_ip             = "10.0.0.5"
   iam_instance_profile   = aws_iam_instance_profile.devops_ec2_profile.name
   create_security_group  = false
-  vpc_security_group_ids = [aws_security_group.devops_public_sg.id]
+  vpc_security_group_ids = [module.public_sg.id]
 
   tags = {
-    Name = "web-server"
-    Role = "web"
+    Name    = "web-server"
+    Role    = "web"
+    Project = "devops-final-project"
   }
 }
 
@@ -38,7 +39,8 @@ resource "aws_eip" "web_eip" {
   domain   = "vpc"
 
   tags = {
-    Name = "web-server-eip"
+    Name    = "web-server-eip"
+    Project = "devops-final-project"
   }
 }
 
@@ -54,11 +56,12 @@ module "ansible_controller" {
   private_ip             = "10.0.0.135"
   iam_instance_profile   = aws_iam_instance_profile.devops_ec2_profile.name
   create_security_group  = false
-  vpc_security_group_ids = [aws_security_group.devops_private_sg.id]
+  vpc_security_group_ids = [module.private_sg.id]
 
   tags = {
-    Name = "ansible-controller"
-    Role = "controller"
+    Name    = "ansible-controller"
+    Role    = "controller"
+    Project = "devops-final-project"
   }
 }
 
@@ -74,10 +77,11 @@ module "monitoring_server" {
   private_ip             = "10.0.0.136"
   iam_instance_profile   = aws_iam_instance_profile.devops_ec2_profile.name
   create_security_group  = false
-  vpc_security_group_ids = [aws_security_group.devops_private_sg.id]
+  vpc_security_group_ids = [module.private_sg.id]
 
   tags = {
-    Name = "monitoring-server"
-    Role = "monitoring"
+    Name    = "monitoring-server"
+    Role    = "monitoring"
+    Project = "devops-final-project"
   }
 }

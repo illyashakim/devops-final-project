@@ -3,7 +3,7 @@ module "devops_vpc" {
   version = "~> 6.0"
 
   name = "devops-vpc"
-  cidr = "10.0.0.0/24"
+  cidr = var.vpc_cidr
   azs  = [var.az]
 
   public_subnets       = ["10.0.0.0/25"]
@@ -32,7 +32,7 @@ module "devops_vpc" {
   }
 
   tags = {
-    Name    = "devops vpc"
+    Name    = "devops-vpc"
     Project = "devops-final-project"
   }
 }

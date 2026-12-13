@@ -1,5 +1,5 @@
 resource "aws_iam_role" "devops_ec2_role" {
-  name = "devops-ec2-ssm-role"
+  name = var.iam_role_name
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -48,6 +48,6 @@ resource "aws_iam_role_policy" "ecr_pull_policy" {
 }
 
 resource "aws_iam_instance_profile" "devops_ec2_profile" {
-  name = "devops-ec2-ssm-profile"
+  name = var.iam_role_name
   role = aws_iam_role.devops_ec2_role.name
 }
