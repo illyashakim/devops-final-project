@@ -9,3 +9,4 @@ inventory.ini
 .env
 tfplan
 *.tfplan
+_site/

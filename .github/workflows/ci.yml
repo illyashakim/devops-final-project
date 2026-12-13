@@ -1,0 +1,85 @@
+name: Code Format & Validation CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  terraform-check:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.0"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Validate Terraform configuration (backend=false)
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 >/dev/null
+          terraform init -backend=false
+          terraform validate
+
+  app-preflight:
+    name: App Pre-Flight Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies, run preflight & build
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  ansible-check:
+    name: Ansible & Grafana JSON/YAML Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Grafana dashboard JSON & Ansible YAML files
+        run: |
+          pip install pyyaml
+          python3 -m json.tool ansible/files/web-server-dashboard.json >/dev/null
+          python3 -c '
+          import glob, yaml
+          files = (
+            glob.glob("ansible/*.yml")
+            + glob.glob("ansible/group_vars/*.yml")
+            + glob.glob("ansible/files/*.yml")
+          )
+          for path in files:
+            with open(path, encoding="utf-8") as f:
+              yaml.safe_load(f)
+            print("Valid YAML:", path)
+          '
