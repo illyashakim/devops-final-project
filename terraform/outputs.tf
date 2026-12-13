@@ -18,6 +18,11 @@ output "monitoring_server_private_ip" {
   value       = module.monitoring_server.private_ip
 }
 
+output "ansible_ssm_bucket" {
+  description = "S3 bucket sementara untuk sambungan Ansible melalui AWS SSM"
+  value       = aws_s3_bucket.ansible_ssm.bucket
+}
+
 output "ssm_commands" {
   description = "Arahan AWS SSM untuk akses setiap pelayan"
   value = {
